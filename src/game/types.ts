@@ -224,6 +224,7 @@ export interface EpisodeData {
   phones: Partial<Record<CharacterId, SuspectPhone>>;
   openingLines: DialogueLine[];
   interrogations: InterrogationPhase[];
+  wrongAccusationReactions?: Partial<Record<CharacterId, DialogueLine>>;
   endingLines: DialogueLine[];
   takeaway: {
     title: string;
@@ -243,7 +244,10 @@ export interface ActiveSession {
   activeApp: PhoneAppId;
   pinnedClues: PinnedClue[];
   unlockedNoteIds: string[];
+  unlockedGates: string[];
   inspectedItemIds: string[];
+  accusedId?: CharacterId;
+  culpritConfirmed?: boolean;
   phaseIndex: number;
   statementIndex: number;
   unlockedStatementIds: string[];
@@ -294,7 +298,7 @@ export interface ArchiveEntry {
 }
 
 export interface PersistedState {
-  version: 3;
+  version: 4;
   totalXp: number;
   muted: boolean;
   archive: Record<string, ArchiveEntry>;

@@ -217,11 +217,17 @@ export function ArchiveScreen({ archive, totalXp, onPlayEpisode, onBack }: Archi
                     )}
                   </div>
                   <div className="flex items-center gap-3">
-                    <img
-                      src={culprit.portraitUrl}
-                      alt=""
-                      className="w-12 h-14 rounded-lg object-cover object-top border border-slate-700"
-                    />
+                    {entry?.cleared ? (
+                      <img
+                        src={culprit.portraitUrl}
+                        alt={culprit.name}
+                        className="w-12 h-14 rounded-lg object-cover object-top border border-slate-700"
+                      />
+                    ) : (
+                      <div className="w-12 h-14 rounded-lg bg-slate-900 border border-dashed border-slate-700 flex items-center justify-center text-slate-500 font-mono text-lg font-bold">
+                        ?
+                      </div>
+                    )}
                     <div className="min-w-0">
                       <h2 className="text-base font-bold text-white leading-snug">{ep.title}</h2>
                       <div className="text-xs text-slate-400 mt-0.5">{ep.themeTag}</div>
@@ -282,17 +288,17 @@ export function GuideScreen({ onBack, onStart }: GuideScreenProps) {
             {
               icon: Sparkles,
               title: '1. 인물 대화',
-              body: '새벽에 터진 인터넷 해프닝을 당사자들과 얼굴을 맞대고 대화하며 상황을 파악합니다.',
+              body: '사건 직후 당사자들과 얼굴을 맞대고 대화합니다. 모든 용의자의 말이 진짜일 수도, 꾸며낸 변명일 수도 있습니다.',
             },
             {
               icon: Smartphone,
-              title: '2. 스마트폰 자유 탐색',
-              body: '세 용의자의 메시지, 갤러리(휴지통·확대·EXIF), 음성 메모(재생·녹취), 브라우저, 잠긴 메모(PIN), 알림 로그를 자유롭게 살펴보고 [단서 핀]을 꽂으세요.',
+              title: '2. 암호화 폰 탐색',
+              body: '세 사람 모두 수상한 흔적과 거짓 단서를 품고 있습니다. 브라우저와 최근 삭제된 기록은 사칙연산 4문제를 풀어 복호화하고, 결정적 단서에 [단서 핀]을 꽂으세요.',
             },
             {
               icon: Gavel,
-              title: '3. 직접 심문 & 반박',
-              body: '용의자의 증언을 넘겨보며 [추궁하기]로 숨겨진 말을 끌어내고, 핀으로 모은 단서를 [증거 제시]로 들이밀어 반박하세요.',
+              title: '3. 진범 지목 & 다중 증언 심문',
+              body: '먼저 진짜 범인을 직접 지목한 뒤, 여러 증언 중 모순이 숨은 문장을 골라 [추궁하기]와 [증거 제시]로 무너뜨리세요.',
             },
           ].map((card) => {
             const Icon = card.icon;

@@ -19,6 +19,7 @@ import {
   togglePinnedClue,
   upsertArchive,
 } from './game/rules.ts';
+import { unlockGate } from './game/mathPuzzle.ts';
 import { playSfx, stopVoiceMemoPreview } from './game/sound.ts';
 import { loadPersistedState, savePersistedState } from './game/storage.ts';
 import type {
@@ -472,10 +473,12 @@ export default function App() {
       {screen === 'explore' && (
         <SmartphoneLab
           episode={activeEpisode}
+          mode={session.mode}
           activePhoneId={session.activePhoneId}
           activeApp={session.activeApp}
           pinnedClues={session.pinnedClues}
           unlockedNoteIds={session.unlockedNoteIds}
+          unlockedGates={session.unlockedGates}
           muted={persisted.muted}
           onChangePhone={(id: CharacterId) =>
             updateSession((s) => ({ ...s, activePhoneId: id, activeApp: 'home' }))
@@ -492,6 +495,20 @@ export default function App() {
                 : [...s.unlockedNoteIds, noteId],
             }))
           }
+          onUnlockGate={(ownerId, gate) =>
+            updateSession((s) => ({
+              ...s,
+              unlockedGates: unlockGate(s.unlockedGates, ownerId, gate),
+            }))
+          }
+          onGateMistake={() => {
+            if (MODE_CONFIG[session.mode].timed) {
+              updateSession((s) => ({
+                ...s,
+                remainingSeconds: Math.max(5, s.remainingSeconds - 10),
+              }));
+            }
+          }}
           onProceedToInterrogate={() => {
             updateSession((s) => ({ ...s, screen: 'interrogate' }));
             setScreen('interrogate');
@@ -502,11 +519,39 @@ export default function App() {
       {screen === 'interrogate' && (
         <InterrogationStage
           episode={activeEpisode}
+          culpritConfirmed={Boolean(session.culpritConfirmed)}
           phaseIndex={session.phaseIndex}
           statementIndex={session.statementIndex}
           unlockedStatementIds={session.unlockedStatementIds}
           pinnedClues={session.pinnedClues}
           muted={persisted.muted}
+          onConfirmCulprit={(suspectId) =>
+            updateSession((s) => ({
+              ...s,
+              accusedId: suspectId,
+              culpritConfirmed: true,
+              phaseIndex: 0,
+              statementIndex: 0,
+            }))
+          }
+          onWrongAccusation={(suspectId) => {
+            const nextTrust = session.trust - 1;
+            const nextWrong = session.wrongAttempts + 1;
+            if (nextTrust <= 0) {
+              finishEpisode(
+                { ...session, accusedId: suspectId, trust: 0, wrongAttempts: nextWrong },
+                false,
+                false,
+              );
+            } else {
+              updateSession((s) => ({
+                ...s,
+                accusedId: suspectId,
+                trust: s.trust - 1,
+                wrongAttempts: s.wrongAttempts + 1,
+              }));
+            }
+          }}
           onChangeStatementIndex={(idx) =>
             updateSession((s) => ({ ...s, statementIndex: idx }))
           }

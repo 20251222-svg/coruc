@@ -161,7 +161,7 @@ export function TitleScreen({
                       alt={ch.name}
                       className="w-full h-full object-cover object-top"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#050911]/95 via-transparent to-transparent" />
+                    <div className="absolute inset-x-0 bottom-0 h-[44%] bg-gradient-to-t from-[#050911] via-[#050911]/88 to-transparent" />
                     <div className="absolute bottom-2 left-2 right-2">
                       <div className="text-[11px] sm:text-xs font-bold text-white leading-tight truncate">
                         {ch.name} <span className="font-mono text-[10px] text-slate-400 font-normal">{ch.age}</span>
@@ -190,7 +190,7 @@ export function TitleScreen({
                       alt={ch.name}
                       className="w-full h-full object-cover object-top"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#050911]/95 via-transparent to-transparent" />
+                    <div className="absolute inset-x-0 bottom-0 h-[44%] bg-gradient-to-t from-[#050911] via-[#050911]/88 to-transparent" />
                     <div className="absolute bottom-2 left-2 right-2">
                       <div className="text-[11px] sm:text-xs font-bold text-white leading-tight truncate">
                         {ch.name} <span className="font-mono text-[10px] text-slate-400 font-normal">{ch.age}</span>

@@ -5,13 +5,15 @@ import {
   MessageSquareWarning,
   Pin,
   Smartphone,
+  Target,
   X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { CHARACTERS, STUDIO_BG_URL } from '../game/episodes.ts';
-import { checkContradiction } from '../game/rules.ts';
+import { checkContradiction, checkCulpritAccusation } from '../game/rules.ts';
 import { playSfx } from '../game/sound.ts';
 import type {
+  CharacterId,
   DialogueLine,
   EpisodeData,
   InterrogationStatement,
@@ -22,11 +24,14 @@ import { DialogueBox } from './DialogueBox.tsx';
 
 interface InterrogationStageProps {
   episode: EpisodeData;
+  culpritConfirmed: boolean;
   phaseIndex: number;
   statementIndex: number;
   unlockedStatementIds: string[];
   pinnedClues: PinnedClue[];
   muted: boolean;
+  onConfirmCulprit: (suspectId: CharacterId) => void;
+  onWrongAccusation: (suspectId: CharacterId) => void;
   onChangeStatementIndex: (idx: number) => void;
   onMarkPressed: (stmtId: string, unlocksId?: string) => void;
   onContradictionSuccess: (isLastPhase: boolean) => void;
@@ -36,11 +41,14 @@ interface InterrogationStageProps {
 
 export function InterrogationStage({
   episode,
+  culpritConfirmed,
   phaseIndex,
   statementIndex,
   unlockedStatementIds,
   pinnedClues,
   muted,
+  onConfirmCulprit,
+  onWrongAccusation,
   onChangeStatementIndex,
   onMarkPressed,
   onContradictionSuccess,
@@ -59,12 +67,179 @@ export function InterrogationStage({
   const [reactionMode, setReactionMode] = useState<'none' | 'press' | 'wrong' | 'success'>('none');
   const [flashText, setFlashText] = useState<string | null>(null);
   const [shakeKey, setShakeKey] = useState(0);
+  const [selectedSuspectId, setSelectedSuspectId] = useState<CharacterId>(episode.suspectIds[0]);
+  const [accuseFeedback, setAccuseFeedback] = useState<{
+    suspectId: CharacterId;
+    line: DialogueLine;
+  } | null>(null);
 
   useEffect(() => {
     setEvidenceTrayOpen(false);
     setReactionQueue([]);
     setReactionMode('none');
-  }, [phaseIndex]);
+    setAccuseFeedback(null);
+  }, [phaseIndex, episode.id]);
+
+  const handleAccuseSubmit = (suspectId: CharacterId) => {
+    if (checkCulpritAccusation(episode.culpritId, suspectId)) {
+      playSfx('objectionSuccess', muted);
+      setFlashText('지목 적중!');
+      setShakeKey((k) => k + 1);
+      window.setTimeout(() => setFlashText(null), 1100);
+      setAccuseFeedback(null);
+      onConfirmCulprit(suspectId);
+    } else {
+      playSfx('objectionFail', muted);
+      setFlashText('오판…');
+      setShakeKey((k) => k + 1);
+      window.setTimeout(() => setFlashText(null), 900);
+      const reaction: DialogueLine = episode.wrongAccusationReactions?.[suspectId] ?? {
+        id: `wrong_acc_${suspectId}`,
+        speaker: suspectId,
+        expression: 'flustered',
+        text: '잠깐, 날 범인으로 몰기 전에 타임라인이랑 IP 로그부터 다시 확인해 줘!',
+      };
+      setAccuseFeedback({ suspectId, line: reaction });
+      onWrongAccusation(suspectId);
+    }
+  };
+
+  if (!culpritConfirmed) {
+    return (
+      <div className="relative flex-1 flex flex-col justify-between overflow-hidden min-h-[calc(100vh-56px)]">
+        <img
+          src={STUDIO_BG_URL}
+          alt=""
+          className="absolute inset-0 w-full h-full object-cover opacity-32 pointer-events-none"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#050911]/90 via-[#070f1d]/86 to-[#050911]/96 pointer-events-none" />
+
+        {flashText && (
+          <div className="fixed inset-0 z-50 pointer-events-none flex items-center justify-center bg-black/25">
+            <div
+              className={`px-9 py-4 rounded-2xl border-2 text-3xl sm:text-5xl font-black tracking-tight shadow-2xl animate-objection-pop ${
+                flashText.includes('적중')
+                  ? 'bg-[#081f16]/95 border-[#10f48a] text-[#10f48a]'
+                  : 'bg-[#2a0c14]/95 border-rose-500 text-rose-300'
+              }`}
+            >
+              {flashText}
+            </div>
+          </div>
+        )}
+
+        <div className="relative z-10 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 flex-1 flex flex-col justify-center gap-6">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="space-y-1.5">
+              <div className="inline-flex items-center gap-1.5 text-xs font-mono text-rose-300">
+                <Target className="w-3.5 h-3.5" />
+                <span>STEP 01 · 진범 지목</span>
+              </div>
+              <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+                누구를 심문대로 부르시겠습니까?
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-400">
+                세 사람의 스마트폰 흔적을 교차 검증해 진짜 범인을 지목하세요. 오판 시 신뢰도가 1칸 차감됩니다.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                playSfx('click', muted);
+                onReturnToPhones();
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-sky-300 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Smartphone className="w-3.5 h-3.5" />
+              <span>폰 다시 보기 ({pinnedClues.length}핀)</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {episode.suspectIds.map((sid) => {
+              const ch = CHARACTERS[sid];
+              const selected = selectedSuspectId === sid;
+              const pinCount = pinnedClues.filter((c) => c.ownerId === sid).length;
+              return (
+                <button
+                  key={sid}
+                  type="button"
+                  data-testid={`accuse-card-${sid}`}
+                  onClick={() => {
+                    playSfx('click', muted);
+                    setSelectedSuspectId(sid);
+                  }}
+                  className={`group rounded-2xl border p-4 text-left transition-all cursor-pointer flex flex-col gap-3 ${
+                    selected
+                      ? 'bg-[#0e1d35] border-[#10f48a] shadow-[0_0_26px_rgba(16,244,138,0.16)]'
+                      : 'bg-[#091221]/92 border-slate-800 hover:border-slate-600'
+                  }`}
+                >
+                  <div className="relative rounded-xl overflow-hidden bg-[#0b1322] border border-slate-800">
+                    <img
+                      src={ch.portraitUrl}
+                      alt={ch.name}
+                      className="w-full h-48 object-cover object-top group-hover:scale-[1.02] transition-transform"
+                    />
+                    <div className="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-black/75 text-[11px] font-mono text-slate-200">
+                      {ch.age}세 · {ch.gender}
+                    </div>
+                    {pinCount > 0 && (
+                      <div className="absolute top-2 right-2 px-2 py-0.5 rounded bg-[#081f16]/90 border border-[#10f48a]/50 text-[11px] font-mono text-[#10f48a] tabular-nums">
+                        {pinCount}핀
+                      </div>
+                    )}
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-base font-bold text-white">{ch.name}</span>
+                      <span className="text-[11px] font-mono text-slate-400">{ch.handle}</span>
+                    </div>
+                    <p className="text-xs text-slate-400">{ch.role}</p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {accuseFeedback && (
+            <div className="rounded-xl bg-[#1f0d16]/90 border border-rose-500/60 px-4 py-3.5 flex items-start gap-3 animate-panel-in">
+              <img
+                src={CHARACTERS[accuseFeedback.suspectId].portraitUrl}
+                alt={CHARACTERS[accuseFeedback.suspectId].name}
+                className="w-11 h-12 rounded-lg object-cover object-top border border-rose-400/40 shrink-0"
+              />
+              <div className="space-y-0.5">
+                <div className="text-xs font-mono text-rose-300 font-bold">
+                  {CHARACTERS[accuseFeedback.suspectId].name} · 오판 반발
+                </div>
+                <p className="text-sm text-slate-100 leading-relaxed">
+                  &ldquo;{accuseFeedback.line.text}&rdquo;
+                </p>
+              </div>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-800/80">
+            <span className="text-xs text-slate-400">
+              선택한 용의자: <strong className="text-white">{CHARACTERS[selectedSuspectId].name}</strong>
+              {' '}· 현재 수집 단서 <strong className="text-[#10f48a]">{pinnedClues.length}건</strong>
+            </span>
+            <button
+              type="button"
+              data-testid="confirm-accuse-btn"
+              onClick={() => handleAccuseSubmit(selectedSuspectId)}
+              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-bold text-sm shadow-[0_0_24px_rgba(244,63,94,0.28)] transition-all cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Gavel className="w-4 h-4" />
+              <span>{CHARACTERS[selectedSuspectId].name} 지목하고 심문 시작</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const activeReaction = reactionQueue[0] ?? null;
 

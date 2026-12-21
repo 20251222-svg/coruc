@@ -25,25 +25,25 @@ export const MODE_CONFIG: Record<
 > = {
   STORY: {
     label: '스토리 모드',
-    subtitle: '시간 제한 없음 · 신뢰도 5칸 · 여유롭게 폰 탐색',
-    maxTrust: 5,
-    maxHints: 3,
+    subtitle: '시간 제한 없음 · 신뢰도 4칸 · 힌트 2회 · 보안 복호화 포함',
+    maxTrust: 4,
+    maxHints: 2,
     timed: false,
-    badge: '여유 추리',
+    badge: '일반 추리',
   },
   CHALLENGE: {
     label: '챌린지 모드',
-    subtitle: '제한 시간 적용 · 신뢰도 3칸 · 고득점 노리기',
+    subtitle: '제한 시간 적용 · 신뢰도 3칸 · 힌트 1회 · 고난도 연산',
     maxTrust: 3,
-    maxHints: 2,
+    maxHints: 1,
     timed: true,
-    badge: '타임 어택',
+    badge: '하드코어',
   },
 };
 
 export function createInitialPersistedState(): PersistedState {
   return {
-    version: 3,
+    version: 4,
     totalXp: 0,
     muted: false,
     archive: {},
@@ -66,7 +66,9 @@ export function createFreshSession(
     activeApp: 'home',
     pinnedClues: [],
     unlockedNoteIds: [],
+    unlockedGates: [],
     inspectedItemIds: [],
+    culpritConfirmed: false,
     phaseIndex: 0,
     statementIndex: 0,
     unlockedStatementIds: [],
@@ -78,6 +80,13 @@ export function createFreshSession(
     remainingSeconds: episode.challengeSeconds,
     startedAt: nowMs,
   };
+}
+
+export function checkCulpritAccusation(
+  culpritId: CharacterId,
+  accusedId: CharacterId,
+): boolean {
+  return culpritId === accusedId;
 }
 
 export function getGradeFromScore(score: number): GradeLetter {

@@ -2,9 +2,17 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CHARACTERS, CHARACTER_NAMES, EPISODES, getEpisodeById } from './episodes.ts';
 import {
+  MATH_QUESTION_COUNT,
+  generateMathPuzzle,
+  isGateUnlocked,
+  unlockGate,
+  verifyMathAnswer,
+} from './mathPuzzle.ts';
+import {
   buildEpisodeReport,
   calculateScoreBreakdown,
   checkContradiction,
+  checkCulpritAccusation,
   collectEpisodeClueCatalog,
   createFreshSession,
   formatClock,
@@ -25,19 +33,30 @@ test('cast satisfies exact requested age order (조우범>박우주=김주훈>�
   assert.equal(CHARACTERS.geonho.age, CHARACTERS.choi_minseo.age);
 });
 
-test('all 3 episodes have valid culprit, 3 suspect phones, unique key clues, and pinnable contradiction references', () => {
+test('all 3 episodes hide culprit position, balance phone evidence counts, and include multi-statement trials', () => {
   assert.equal(EPISODES.length, 3);
 
   for (const ep of EPISODES) {
     assert.equal(ep.suspectIds.length, 3, `${ep.id}: must have 3 suspect phones`);
     assert.ok(ep.suspectIds.includes(ep.culpritId), `${ep.id}: culprit must be among suspects`);
+    assert.notEqual(ep.suspectIds[0], ep.culpritId, `${ep.id}: culprit should not always be listed first`);
     assert.ok(ep.phones[ep.culpritId], `${ep.id}: culprit phone must exist`);
     assert.equal(ep.hints.length, 3, `${ep.id}: must provide 3 hint tiers`);
     assert.ok(ep.openingLines.length >= 3, `${ep.id}: opening lines required`);
     assert.ok(ep.endingLines.length >= 2, `${ep.id}: ending lines required`);
 
     for (const sid of ep.suspectIds) {
-      assert.ok(ep.phones[sid], `${ep.id}: suspect phone missing for ${sid}`);
+      const phone = ep.phones[sid];
+      assert.ok(phone, `${ep.id}: suspect phone missing for ${sid}`);
+      assert.equal(phone.chats.length, 2, `${ep.id}/${sid}: balanced 2 chat threads`);
+      assert.equal(phone.photos.length, 2, `${ep.id}/${sid}: balanced 2 photos`);
+      assert.ok(
+        phone.photos.some((p) => p.isDeleted),
+        `${ep.id}/${sid}: every suspect should have a deleted photo in Trash`,
+      );
+      assert.equal(phone.browserHistory.length, 2, `${ep.id}/${sid}: balanced 2 browser entries`);
+      assert.equal(phone.notes.length, 2, `${ep.id}/${sid}: balanced 2 notes`);
+      assert.equal(phone.logs.length, 2, `${ep.id}/${sid}: balanced 2 logs`);
     }
 
     const catalog = collectEpisodeClueCatalog(ep, CHARACTER_NAMES);
@@ -49,6 +68,15 @@ test('all 3 episodes have valid culprit, 3 suspect phones, unique key clues, and
 
     for (const phase of ep.interrogations) {
       assert.ok(ep.phones[phase.targetId], `${ep.id}: target ${phase.targetId} phone must exist`);
+      assert.equal(phase.statements.length, 3, `${ep.id}/${phase.id}: must have 3 statements`);
+      const contradictionCount = phase.statements.filter(
+        (st) => (st.contradictionClueIds?.length ?? 0) > 0,
+      ).length;
+      assert.equal(
+        contradictionCount,
+        1,
+        `${ep.id}/${phase.id}: exactly 1 statement should hold the contradiction`,
+      );
       for (const stmt of phase.statements) {
         for (const clueId of stmt.contradictionClueIds ?? []) {
           assert.ok(
@@ -71,6 +99,45 @@ test('all 3 episodes have valid culprit, 3 suspect phones, unique key clues, and
   }
 });
 
+test('generateMathPuzzle creates 4 exact-integer problems covering +, -, ×, ÷', () => {
+  let seed = 0.13;
+  const rng = () => {
+    seed = (seed * 9301 + 49297) % 233280;
+    return seed / 233280;
+  };
+
+  for (const mode of ['STORY', 'CHALLENGE'] as const) {
+    const questions = generateMathPuzzle(mode, rng);
+    assert.equal(questions.length, MATH_QUESTION_COUNT);
+
+    const ops = new Set(questions.map((q) => q.operator));
+    assert.deepEqual(ops, new Set(['+', '-', '×', '÷']));
+
+    for (const q of questions) {
+      assert.ok(Number.isInteger(q.answer) && q.answer > 0, `Invalid answer for ${q.expression}`);
+      assert.equal(verifyMathAnswer(q, String(q.answer)), true);
+      assert.equal(verifyMathAnswer(q, String(q.answer + 1)), false);
+      assert.equal(verifyMathAnswer(q, ''), false);
+      assert.equal(verifyMathAnswer(q, 'abc'), false);
+    }
+  }
+});
+
+test('phone gate helpers and culprit accusation behave accurately', () => {
+  let gates: string[] = [];
+  assert.equal(isGateUnlocked(gates, 'seonghyeon', 'browser'), false);
+  gates = unlockGate(gates, 'seonghyeon', 'browser');
+  assert.equal(isGateUnlocked(gates, 'seonghyeon', 'browser'), true);
+  assert.equal(isGateUnlocked(gates, 'seonghyeon', 'trash'), false);
+  assert.equal(isGateUnlocked(gates, 'geonho', 'browser'), false);
+
+  const gatesAgain = unlockGate(gates, 'seonghyeon', 'browser');
+  assert.equal(gatesAgain.length, 1);
+
+  assert.equal(checkCulpritAccusation('seonghyeon', 'seonghyeon'), true);
+  assert.equal(checkCulpritAccusation('seonghyeon', 'geonho'), false);
+});
+
 test('grade thresholds follow S>=95, A>=85, B>=70, C>=50, D<50', () => {
   assert.equal(getGradeFromScore(100), 'S');
   assert.equal(getGradeFromScore(95), 'S');
@@ -87,8 +154,8 @@ test('score breakdown gives 100 for perfect clear and penalizes hints/wrong atte
     cleared: true,
     keyCluesFound: 5,
     totalKeyClues: 5,
-    trustRemaining: 5,
-    maxTrust: 5,
+    trustRemaining: 4,
+    maxTrust: 4,
     hintsUsed: 0,
     wrongAttempts: 0,
   });
