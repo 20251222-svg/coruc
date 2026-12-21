@@ -1,0 +1,6 @@
+{
+  "name": "Digital Forensics: CASE ZERO",
+  "description": "디지털 포렌식 전문 수사관이 되어 접속 기록, 파일 해시, USB 로그, 이메일 헤더를 분석해 가상의 사이버 범죄 사건을 해결하는 추리형 수사 시뮬레이션 게임",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
